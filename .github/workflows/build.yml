@@ -1,0 +1,53 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build mod jar
+        run: gradle build --no-daemon
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cctv-logger-0.1.0
+          path: build/libs/cctv-logger-0.1.0.jar
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          name: CCTV Logger 0.1.0
+          body: |
+            First MVP release of CCTV Logger for Minecraft 1.21.1 (Fabric).
+
+            Download `cctv-logger-0.1.0.jar` below. Install it with Fabric API on the Minecraft server and on the client that places cameras. Viewers only need a web browser.
+
+            Read the README for install steps, settings, security notes and the limits of this prototype.
+          files: build/libs/cctv-logger-0.1.0.jar
+          fail_on_unmatched_files: true
