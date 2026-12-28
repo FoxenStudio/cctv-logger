@@ -14,6 +14,8 @@
   const $ = (id) => document.getElementById(id);
 
   const els = {
+    bootScreen: $('boot-screen'),
+    bootDisplay: $('boot-display'),
     loginView: $('login-view'),
     loginForm: $('login-form'),
     loginButton: $('login-button'),
@@ -49,7 +51,55 @@
     },
   };
 
+  const ACCESS_KEY_HELP = 'Enter the 16-digit access key from config/cctv-logger.json.';
+
   class AuthError extends Error {}
+
+  // -------------------------------------------------------------------
+  // Boot intro: Foxen Studio ASCII, glitch, then FOXEN STUDIO.
+  // -------------------------------------------------------------------
+
+  function playBootIntro() {
+    const screen = els.bootScreen;
+    const display = els.bootDisplay;
+    if (!screen || !display) {
+      return;
+    }
+    const reduceMotion = window.matchMedia
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      screen.remove();
+      return;
+    }
+
+    const fox = display.textContent.replace(/^\n+/, '').replace(/\s+$/, '');
+    const noise = '01XØ#_$@%.- ';
+    display.textContent = fox;
+
+    window.setTimeout(() => {
+      let ticks = 0;
+      const glitch = window.setInterval(() => {
+        if (ticks < 6) {
+          display.textContent = fox.split('').map((char) => {
+            if (char === ' ' || char === '\n') {
+              return char;
+            }
+            return Math.random() < 0.5 ? noise[Math.floor(Math.random() * noise.length)] : char;
+          }).join('');
+          display.style.color = Math.random() < 0.5 ? '#00ff41' : 'rgba(255, 255, 255, 0.4)';
+          ticks++;
+          return;
+        }
+        window.clearInterval(glitch);
+        display.textContent = 'FOXEN STUDIO';
+        display.classList.add('title');
+        window.setTimeout(() => {
+          screen.classList.add('done');
+          window.setTimeout(() => screen.remove(), 450);
+        }, 650);
+      }, 40);
+    }, 700);
+  }
 
   async function api(path, options = {}) {
     const init = {
@@ -99,6 +149,7 @@
     els.loginError.classList.toggle('hidden', !message);
     els.accessKey.value = '';
     els.loginButton.disabled = false;
+    els.loginButton.textContent = '> AUTHENTICATE';
     els.accessKey.focus();
   }
 
@@ -209,7 +260,18 @@
     els.cameraTitle.textContent = camera.name;
     const dimension = String(camera.dimension || '').replace(/^minecraft:/, '');
     els.cameraMeta.textContent = `${dimension} · ${camera.x}, ${camera.y}, ${camera.z} · ID ${camera.shortId}`;
-    els.cameraUrl.textContent = camera.url || '(web server offline)';
+
+    if (camera.url) {
+      els.cameraUrl.href = camera.url;
+      els.cameraUrl.textContent = camera.url;
+      els.cameraUrl.classList.remove('disabled');
+      els.cameraUrl.removeAttribute('aria-disabled');
+    } else {
+      els.cameraUrl.removeAttribute('href');
+      els.cameraUrl.textContent = '(web server offline)';
+      els.cameraUrl.classList.add('disabled');
+      els.cameraUrl.setAttribute('aria-disabled', 'true');
+    }
     els.copyUrl.disabled = !camera.url;
 
     const isOffline = !camera.enabled;
@@ -291,16 +353,17 @@
 
   async function handleLogin(event) {
     event.preventDefault();
-    const key = els.accessKey.value.trim();
-    if (!key) {
-      els.loginError.textContent = 'Enter the access key from config/cctv-logger.json.';
+    const key = els.accessKey.value.replace(/\D/g, '');
+    if (key.length !== 16) {
+      els.loginError.textContent = ACCESS_KEY_HELP;
       els.loginError.classList.remove('hidden');
+      els.accessKey.focus();
       return;
     }
 
     els.loginError.classList.add('hidden');
     els.loginButton.disabled = true;
-    els.loginButton.textContent = 'Signing in…';
+    els.loginButton.textContent = 'AUTHENTICATING…';
     try {
       await api('/api/login', { method: 'POST', body: { key } });
       els.accessKey.value = '';
@@ -312,7 +375,7 @@
       els.accessKey.select();
     } finally {
       els.loginButton.disabled = false;
-      els.loginButton.textContent = 'Sign in';
+      els.loginButton.textContent = '> AUTHENTICATE';
     }
   }
 
@@ -355,7 +418,7 @@
     }
 
     els.saveButton.disabled = true;
-    els.saveButton.textContent = 'Saving…';
+    els.saveButton.textContent = 'SAVING…';
     setFormMessage('', '');
     try {
       const updated = await api(`/api/cameras/${encodeURIComponent(cameraId)}/config`, {
@@ -383,7 +446,7 @@
       setFormMessage(error.message || 'Could not save settings.', 'error');
     } finally {
       els.saveButton.disabled = false;
-      els.saveButton.textContent = 'Save settings';
+      els.saveButton.textContent = '> SAVE SETTINGS';
     }
   }
 
@@ -410,9 +473,9 @@
           throw new Error('Copy failed');
         }
       }
-      els.copyUrl.textContent = 'Copied';
+      els.copyUrl.textContent = 'copied';
     } catch (error) {
-      els.copyUrl.textContent = 'Select and copy';
+      els.copyUrl.textContent = 'select and copy';
     }
     window.setTimeout(() => {
       els.copyUrl.textContent = original;
@@ -452,5 +515,6 @@
     }
   });
 
+  playBootIntro();
   bootstrap();
 })();
