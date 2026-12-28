@@ -1,6 +1,6 @@
 # Feasibility and architecture
 
-Status: research for the 0.1.0 MVP. Target: Minecraft Java Edition 1.21.1, Fabric.
+Status: architecture notes for the 0.2.0 release. Target: Minecraft Java Edition 1.21.1, Fabric.
 
 ## 1. Can a dedicated server use Minecraft's normal world renderer?
 
@@ -74,9 +74,10 @@ These limits are acceptable for a first working prototype and define the next mi
 - **Transport:** HTTP MJPEG. It works in `<img>`, needs no JavaScript decoder, and is simpler than WebSocket or WebRTC. It is one-way, which matches a camera feed. WebRTC remains an option if lower latency or audio is needed later.
 - **Image format:** JPEG. Every Java runtime can encode it without native libraries. WebP would need an extra encoder dependency.
 - **Web server:** JDK `com.sun.net.httpserver.HttpServer`. No extra runtime dependency. The HTTP layer is isolated so it can later be replaced by Rust or another server if needed.
-- **Authentication:** one access key per server, generated at first start. A successful login creates a random server-side session token stored in an HttpOnly, SameSite=Strict cookie. API calls also accept an access key header or query parameter for scripts and tools. Keys are compared in constant time.
+- **Authentication:** one 16-digit access key per server, generated with a secure random generator at first start. A successful login creates a random server-side session token stored in an HttpOnly, SameSite=Strict cookie. Scripts can use the `X-Access-Key` header. The key is not accepted in a URL query string, so it does not leak into browser history or logs. Keys are compared in constant time.
+- **Brute-force control:** five failed key attempts within five minutes trigger a global 60-second lockout. The lockout is not based on client IP addresses, and the web server does not read, log or store them. A per-IP limit was rejected because it tracks viewers and is weak against attackers who change address.
 - **Network scope:** the server binds to all interfaces by default so phones and other LAN devices can connect. The default setup is for a trusted private network. There is no TLS in the MVP. Do not expose the port to the internet without a TLS reverse proxy.
-- **Telemetry:** none. The mod makes no outbound network calls.
+- **Telemetry and IP exposure:** none. The mod makes no outbound network calls. The viewer page loads only files from the Minecraft server; it uses no external fonts, scripts or analytics. Camera links contain the server's own LAN address (or `publicBaseUrl` if you set one), never a viewer address.
 
 ## 6. Performance controls
 
