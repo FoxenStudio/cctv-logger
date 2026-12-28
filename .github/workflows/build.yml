@@ -33,21 +33,28 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cctv-logger-0.1.0
-          path: build/libs/cctv-logger-0.1.0.jar
+          name: cctv-logger-0.2.0
+          path: build/libs/cctv-logger-0.2.0.jar
           if-no-files-found: error
 
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0
-          name: CCTV Logger 0.1.0
+          tag_name: v0.2.0
+          name: CCTV Logger 0.2.0
           body: |
-            First MVP release of CCTV Logger for Minecraft 1.21.1 (Fabric).
+            Second release of CCTV Logger for Minecraft 1.21.1 (Fabric).
 
-            Download `cctv-logger-0.1.0.jar` below. Install it with Fabric API on the Minecraft server and on the client that places cameras. Viewers only need a web browser.
+            Changes in 0.2.0:
+            - Camera links in chat and in the web page are now clickable.
+            - The access key is a random 16-digit code. Old keys are replaced and saved on first start.
+            - Failed logins now trigger a global 60-second lockout. No IP addresses are stored or logged.
+            - The access key is no longer accepted in URL query strings.
+            - New terminal-style web interface with the Foxen Studio boot intro.
+
+            Download `cctv-logger-0.2.0.jar` below. Install it with Fabric API on the Minecraft server and on the client that places cameras. Viewers only need a web browser.
 
             Read the README for install steps, settings, security notes and the limits of this prototype.
-          files: build/libs/cctv-logger-0.1.0.jar
+          files: build/libs/cctv-logger-0.2.0.jar
           fail_on_unmatched_files: true
