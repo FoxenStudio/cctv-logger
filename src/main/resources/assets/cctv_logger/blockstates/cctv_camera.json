@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "cctv_logger:block/cctv_camera", "y": 0 },
+    "facing=east": { "model": "cctv_logger:block/cctv_camera", "y": 90 },
+    "facing=south": { "model": "cctv_logger:block/cctv_camera", "y": 180 },
+    "facing=west": { "model": "cctv_logger:block/cctv_camera", "y": 270 }
+  }
+}

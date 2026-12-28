@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "cctv_logger",
+  "version": "${version}",
+  "name": "CCTV Logger",
+  "description": "Server-side CCTV cameras for Minecraft worlds, with a private local-network live feed in any web browser.",
+  "authors": [
+    "Foxen Studio"
+  ],
+  "contact": {
+    "homepage": "https://github.com/FoxenStudio/cctv-logger",
+    "sources": "https://github.com/FoxenStudio/cctv-logger",
+    "issues": "https://github.com/FoxenStudio/cctv-logger/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/cctv_logger/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "studio.foxen.cctvlogger.CctvLoggerMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

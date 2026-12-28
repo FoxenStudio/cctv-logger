@@ -1,0 +1,5 @@
+{
+  "block.cctv_logger.cctv_camera": "CCTV Camera",
+  "item.cctv_logger.cctv_camera": "CCTV Camera",
+  "tooltip.cctv_logger.camera_block": "Place it, then open its private web address to watch the live feed."
+}
