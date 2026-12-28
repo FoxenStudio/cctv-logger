@@ -91,7 +91,7 @@ Defaults are copied into newly placed cameras. Existing cameras keep their own s
 - All camera APIs and streams require either a valid session cookie, an `X-Access-Key` request header, or a `?key=<accessKey>` query parameter.
 - Login with the access key creates a random server-side session token in an `HttpOnly; SameSite=Strict` cookie with a 12-hour lifetime.
 - Key comparison uses constant-time comparison. Ten failed logins from one address within five minutes trigger a temporary block.
-- The web server speaks plain HTTP in this MVP. Use it only on a trusted local network. For access from outside, put a TLS reverse proxy or VPN in front of it.
+- The web server speaks plain HTTP in this MVP. Use it only on a trusted local network. For access from outside, put a TLS reverse proxy or VPN in front of it; see [Security](docs/FEASIBILITY.md#5-streaming-and-security-decisions).
 - The mod has no telemetry and makes no outbound network calls.
 
 ## How it works
@@ -100,10 +100,10 @@ A Minecraft dedicated server cannot call the normal client world renderer: that 
 
 1. Each camera block stores a UUID and its settings in a block entity.
 2. The camera manager keeps the camera chunk and a square of chunks around it loaded with vanilla forced chunks. Shared chunks are reference-counted.
-3. When a browser watches a camera, the manager gives cameras in demand a shared **2 ms server-thread budget per tick**. The renderer traces rays through block positions with voxel traversal and builds an RGB image.
+3. When a browser watches a camera, the manager gives the renderer a share of a **2 ms server-thread budget per tick**. The renderer traces rays through block positions with voxel traversal and builds an RGB image.
 4. A worker thread encodes the image as JPEG. The newest frame is kept in memory.
 5. The HTTP stream handler sends new frames as `multipart/x-mixed-replace` (MJPEG), which a plain `<img>` tag displays.
-6. When nobody is watching, no frames are rendered. Cameras stay registered and their chunks stay loaded, so the next request starts rendering again without a player online.
+6. When nobody is watching, no frames are rendered. Cameras stay registered and their chunks stay loaded, so the next request works with no player online.
 
 The full feasibility notes, alternatives and source links are in [docs/FEASIBILITY.md](docs/FEASIBILITY.md).
 
