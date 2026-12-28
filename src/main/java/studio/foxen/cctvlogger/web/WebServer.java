@@ -20,7 +20,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -51,8 +50,9 @@ public final class WebServer {
     private static final String SESSION_COOKIE = "cctv_session";
     private static final long SESSION_TTL_MS = 12L * 60L * 60L * 1000L;
     private static final int MAX_BODY_BYTES = 16 * 1024;
-    private static final int LOGIN_WINDOW_MS = 5 * 60 * 1000;
-    private static final int LOGIN_MAX_FAILURES = 10;
+    private static final long LOGIN_WINDOW_MS = 5L * 60L * 1000L;
+    private static final int LOGIN_MAX_FAILURES = 5;
+    private static final long LOGIN_LOCKOUT_MS = 60L * 1000L;
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String SECURITY_HEADERS = "default-src 'self'; img-src 'self' data:; style-src 'self'; "
             + "script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -64,7 +64,10 @@ public final class WebServer {
     private final byte[] styleCss;
     private final byte[] iconPng;
     private final Map<String, Long> sessions = new ConcurrentHashMap<>();
-    private final Map<String, Deque<Long>> loginFailures = new ConcurrentHashMap<>();
+    // Failed attempts are counted globally. No client IP address is stored, logged or used.
+    private final Object loginLock = new Object();
+    private final Deque<Long> loginFailures = new ArrayDeque<>();
+    private long loginLockedUntil;
 
     private HttpServer server;
     private ExecutorService executor;
@@ -103,7 +106,10 @@ public final class WebServer {
             executor.shutdownNow();
         }
         sessions.clear();
-        loginFailures.clear();
+        synchronized (loginLock) {
+            loginFailures.clear();
+            loginLockedUntil = 0L;
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -212,23 +218,24 @@ public final class WebServer {
     // ---------------------------------------------------------------------
 
     private void handleLogin(HttpExchange exchange) throws IOException {
-        String remote = exchange.getRemoteAddress().getAddress().getHostAddress();
         long now = System.currentTimeMillis();
-        if (isRateLimited(remote, now)) {
-            sendJson(exchange, 429, Map.of("error", "Too many failed attempts. Try again in a few minutes."));
+        long retryAfterSeconds = loginBlockSeconds(now);
+        if (retryAfterSeconds > 0L) {
+            exchange.getResponseHeaders().set("Retry-After", Long.toString(retryAfterSeconds));
+            sendJson(exchange, 429, Map.of("error", "Too many failed attempts. Try again in " + retryAfterSeconds + " seconds."));
             return;
         }
         JsonObject body = readJsonObject(exchange);
         JsonElement keyElement = body.get("key");
         String key = keyElement != null && keyElement.isJsonPrimitive() && keyElement.getAsJsonPrimitive().isString()
                 ? keyElement.getAsString() : "";
-        if (!constantTimeEquals(key, config.accessKey)) {
-            recordLoginFailure(remote, now);
+        if (!constantTimeEquals(ModConfig.normalizeAccessKey(key), config.accessKey)) {
+            recordLoginFailure(now);
             sendJson(exchange, 401, Map.of("error", "Invalid access key"));
             return;
         }
 
-        loginFailures.remove(remote);
+        clearLoginFailures();
         byte[] tokenBytes = new byte[32];
         RANDOM.nextBytes(tokenBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
@@ -265,15 +272,19 @@ public final class WebServer {
             }
         }
         String headerKey = exchange.getRequestHeaders().getFirst("X-Access-Key");
-        if (headerKey != null && constantTimeEquals(headerKey.strip(), config.accessKey)) {
-            return;
+        if (headerKey != null) {
+            long now = System.currentTimeMillis();
+            long retryAfterSeconds = loginBlockSeconds(now);
+            if (retryAfterSeconds > 0L) {
+                exchange.getResponseHeaders().set("Retry-After", Long.toString(retryAfterSeconds));
+                throw new ApiException(429, "Too many failed attempts. Try again in " + retryAfterSeconds + " seconds.");
+            }
+            if (constantTimeEquals(ModConfig.normalizeAccessKey(headerKey), config.accessKey)) {
+                return;
+            }
+            recordLoginFailure(now);
         }
-        Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
-        String queryKey = query.get("key");
-        if (queryKey != null && constantTimeEquals(queryKey, config.accessKey)) {
-            return;
-        }
-        throw new AuthException("Sign in with the CCTV Logger access key.");
+        throw new AuthException("Sign in with the 16-digit CCTV Logger access key.");
     }
 
     private String readSessionToken(HttpExchange exchange) {
@@ -293,22 +304,33 @@ public final class WebServer {
         return null;
     }
 
-    private boolean isRateLimited(String remote, long now) {
-        Deque<Long> failures = loginFailures.get(remote);
-        if (failures == null) {
-            return false;
-        }
-        synchronized (failures) {
-            pruneFailures(failures, now);
-            return failures.size() >= LOGIN_MAX_FAILURES;
+    /** Returns the remaining lockout time in whole seconds, or 0 when login is allowed. */
+    private long loginBlockSeconds(long now) {
+        synchronized (loginLock) {
+            pruneFailures(loginFailures, now);
+            if (loginLockedUntil > now) {
+                return Math.max(1L, (loginLockedUntil - now + 999L) / 1000L);
+            }
+            loginLockedUntil = 0L;
+            return 0L;
         }
     }
 
-    private void recordLoginFailure(String remote, long now) {
-        Deque<Long> failures = loginFailures.computeIfAbsent(remote, key -> new ArrayDeque<>());
-        synchronized (failures) {
-            pruneFailures(failures, now);
-            failures.addLast(now);
+    private void recordLoginFailure(long now) {
+        synchronized (loginLock) {
+            pruneFailures(loginFailures, now);
+            loginFailures.addLast(now);
+            if (loginFailures.size() >= LOGIN_MAX_FAILURES) {
+                loginFailures.clear();
+                loginLockedUntil = now + LOGIN_LOCKOUT_MS;
+            }
+        }
+    }
+
+    private void clearLoginFailures() {
+        synchronized (loginLock) {
+            loginFailures.clear();
+            loginLockedUntil = 0L;
         }
     }
 
@@ -646,27 +668,6 @@ public final class WebServer {
         try (OutputStream output = exchange.getResponseBody()) {
             output.write(bytes);
         }
-    }
-
-    private static Map<String, String> parseQuery(String rawQuery) {
-        Map<String, String> result = new LinkedHashMap<>();
-        if (rawQuery == null || rawQuery.isEmpty()) {
-            return result;
-        }
-        for (String pair : rawQuery.split("&")) {
-            if (pair.isEmpty()) {
-                continue;
-            }
-            int equals = pair.indexOf('=');
-            String rawKey = equals >= 0 ? pair.substring(0, equals) : pair;
-            String rawValue = equals >= 0 ? pair.substring(equals + 1) : "";
-            try {
-                result.put(URLDecoder.decode(rawKey, StandardCharsets.UTF_8), URLDecoder.decode(rawValue, StandardCharsets.UTF_8));
-            } catch (IllegalArgumentException ignored) {
-                // Ignore malformed query pairs.
-            }
-        }
-        return result;
     }
 
     private static byte[] loadResource(String path) {
