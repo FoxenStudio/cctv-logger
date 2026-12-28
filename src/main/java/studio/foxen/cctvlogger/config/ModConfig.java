@@ -12,14 +12,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
-import java.util.Base64;
 
 /**
  * Server-wide configuration. Stored at {@code config/cctv-logger.json}.
- * The file is generated on first start, including a random access key.
+ * The file is generated on first start, including a random 16-digit access key.
  */
 public final class ModConfig {
     public static final String FILE_NAME = "cctv-logger.json";
+    public static final int ACCESS_KEY_DIGITS = 16;
     private static final Logger LOGGER = LoggerFactory.getLogger("cctv_logger");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -33,7 +33,7 @@ public final class ModConfig {
     /** Optional public URL, for example when a reverse proxy fronts the mod. No trailing slash. */
     public String publicBaseUrl = "";
 
-    /** Shared access key. Leave blank to generate a new one at startup. */
+    /** Shared 16-digit access key. Leave blank to generate a new one at startup. */
     public String accessKey = "";
 
     /** Default settings copied into newly placed cameras. Existing cameras keep their own values. */
@@ -113,12 +113,16 @@ public final class ModConfig {
         }
         config.renderBudgetMs = budget;
 
-        if (config.accessKey == null || config.accessKey.strip().length() < 16) {
+        if (!isValidAccessKey(config.accessKey)) {
             config.accessKey = generateAccessKey();
             changed = true;
-            LOGGER.info("Generated a new CCTV Logger access key. It is stored in {}.", config.sourcePath);
+            LOGGER.info("Generated a new 16-digit CCTV Logger access key. It is stored in {}.", config.sourcePath);
         } else {
-            config.accessKey = config.accessKey.strip();
+            String normalized = normalizeAccessKey(config.accessKey);
+            if (!normalized.equals(config.accessKey)) {
+                config.accessKey = normalized;
+                changed = true;
+            }
         }
 
         if (changed) {
@@ -143,10 +147,32 @@ public final class ModConfig {
         return CameraSettings.initial(facing, defaultFov, defaultWidth, defaultHeight, defaultFps, defaultViewDistance, name);
     }
 
+    /** Removes spaces and dashes so a key can be typed in groups of digits. */
+    public static String normalizeAccessKey(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        StringBuilder digits = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c >= '0' && c <= '9') {
+                digits.append(c);
+            }
+        }
+        return digits.toString();
+    }
+
+    /** A valid access key is exactly 16 ASCII digits after removing spaces and dashes. */
+    public static boolean isValidAccessKey(String raw) {
+        return normalizeAccessKey(raw).length() == ACCESS_KEY_DIGITS;
+    }
+
     private static String generateAccessKey() {
-        byte[] bytes = new byte[18];
-        RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        StringBuilder key = new StringBuilder(ACCESS_KEY_DIGITS);
+        for (int i = 0; i < ACCESS_KEY_DIGITS; i++) {
+            key.append((char) ('0' + RANDOM.nextInt(10)));
+        }
+        return key.toString();
     }
 
     private static int clamp(int value, int min, int max) {
