@@ -31,7 +31,7 @@ public final class CctvLoggerMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(cameraManager::onEndTick);
         CommandRegistrationCallback.EVENT.register(CctvCommand::register);
 
-        LOGGER.info("CCTV Logger {} ready. Web port: {}. The access key is in config/{}.",
+        LOGGER.info("CCTV Logger {} ready. Web port: {}. The 16-digit access key is in config/{}.",
                 FabricLoader.getInstance().getModContainer(MOD_ID)
                         .map(mod -> mod.getMetadata().getVersion().getFriendlyString())
                         .orElse("dev"),

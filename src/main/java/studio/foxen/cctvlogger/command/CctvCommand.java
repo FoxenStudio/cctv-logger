@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.command.CommandRegistryAccess;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import studio.foxen.cctvlogger.CctvLoggerMod;
@@ -40,10 +41,16 @@ public final class CctvCommand {
         source.sendFeedback(() -> Text.literal("CCTV cameras (" + cameras.size() + "):").formatted(Formatting.GOLD), false);
         for (CameraManager.Camera camera : cameras) {
             String url = manager.cameraUrl(camera.id());
-            String line = camera.settings().name() + " [" + camera.shortId() + "] "
+            String prefix = camera.settings().name() + " [" + camera.shortId() + "] "
                     + camera.dimensionId() + " at " + camera.pos().getX() + ", " + camera.pos().getY() + ", " + camera.pos().getZ()
-                    + " -> " + (url == null ? "(web server offline)" : url);
-            source.sendFeedback(() -> Text.literal(line).formatted(Formatting.WHITE), false);
+                    + " -> ";
+            MutableText line = Text.literal(prefix).formatted(Formatting.WHITE);
+            if (url == null) {
+                line.append(Text.literal("(web server offline)").formatted(Formatting.GRAY));
+            } else {
+                line.append(CameraManager.clickableUrl(url));
+            }
+            source.sendFeedback(() -> line, false);
         }
         return cameras.size();
     }
@@ -70,8 +77,9 @@ public final class CctvCommand {
             source.sendError(Text.literal("The web server is not running. Check the server log."));
             return 0;
         }
-        source.sendFeedback(() -> Text.literal(camera.settings().name() + ": " + url
-                + " (access key: config/cctv-logger.json)").formatted(Formatting.GREEN), false);
+        source.sendFeedback(() -> Text.literal(camera.settings().name() + ": ").formatted(Formatting.GREEN)
+                .append(CameraManager.clickableUrl(url))
+                .append(Text.literal(" (16-digit access key in config/cctv-logger.json)").formatted(Formatting.GRAY)), false);
         return 1;
     }
 }
