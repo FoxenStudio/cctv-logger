@@ -7,6 +7,8 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.text.ClickEvent;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
@@ -321,8 +323,9 @@ public final class CameraManager {
                 .append(Text.literal(camera.settings.name() + " is live. ID: " + camera.id).formatted(Formatting.WHITE)), false);
         String url = cameraUrl(camera.id);
         if (url != null) {
-            player.sendMessage(Text.literal("Open: " + url + "  (access key: config/cctv-logger.json)")
-                    .formatted(Formatting.GRAY), false);
+            player.sendMessage(Text.literal("Open: ").formatted(Formatting.GRAY)
+                    .append(clickableUrl(url))
+                    .append(Text.literal("  (16-digit access key in config/cctv-logger.json)").formatted(Formatting.GRAY)), false);
         } else {
             player.sendMessage(Text.literal("The web server is not running. Check the server log.")
                     .formatted(Formatting.RED), false);
@@ -468,6 +471,12 @@ public final class CameraManager {
 
     public static String shortId(UUID id) {
         return id.toString().substring(0, 8);
+    }
+
+    /** A chat link that opens the camera page in the player's browser when clicked. */
+    public static MutableText clickableUrl(String url) {
+        return Text.literal(url).formatted(Formatting.AQUA, Formatting.UNDERLINE)
+                .styled(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url)));
     }
 
     public static final class Camera {
