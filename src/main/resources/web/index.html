@@ -9,24 +9,46 @@
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
+  <div id="boot-screen" class="boot-screen" aria-hidden="true">
+    <pre id="boot-display">
+                                                               ....                                 
+                                                              .....                                 
+                                                             ........                               
+                                                            ...........                             
+                                                          .....        ..                           
+                                             ................    .....                              
+                                     .........................  .                                   
+                                   ..........................  ..                                   
+                                ......  ...................   .                                     
+                              ........  ......     ........ ..                                      
+                            .. .....   ......  ..     .....                                         
+                        ..      ...   .....   ..       ... ...                                      
+                          .....      ...    ..         ..   ..                                      
+                                    ..      ..         ..    .                                      
+                                    ..       ..        .     ..                                     
+                                    .         ..              .</pre>
+  </div>
+
   <div id="login-view" class="login-view hidden">
     <form id="login-form" class="login-card" novalidate>
-      <div class="brand-mark large" aria-hidden="true"><span class="lens"></span></div>
-      <p class="eyebrow">Foxen Studio</p>
-      <h1>CCTV Logger</h1>
-      <p class="sub">Enter the access key from <code>config/cctv-logger.json</code> on the Minecraft server.</p>
-      <label for="access-key">Access key</label>
-      <input id="access-key" name="key" type="password" autocomplete="current-password" spellcheck="false" required autofocus>
-      <p id="login-error" class="form-error hidden" role="alert"></p>
-      <button class="btn primary wide" type="submit" id="login-button">Sign in</button>
-      <p class="fine">Private local-network access. No cloud service is used.</p>
+      <div class="term-bar" aria-hidden="true"><span class="term-dots">● ● ●</span><span>foxen@studio: ~/cctv-logger</span></div>
+      <div class="login-body">
+        <p class="eyebrow">Foxen Studio</p>
+        <h1>CCTV Logger</h1>
+        <p class="sub">Enter the 16-digit access key from <code>config/cctv-logger.json</code> on the Minecraft server.</p>
+        <label for="access-key">Access key</label>
+        <input id="access-key" name="key" type="password" inputmode="numeric" maxlength="16" autocomplete="current-password" spellcheck="false" placeholder="0000000000000000" required autofocus>
+        <p id="login-error" class="form-error hidden" role="alert"></p>
+        <button class="btn primary wide" type="submit" id="login-button">&gt; AUTHENTICATE</button>
+        <p class="fine">Private local-network access. No cloud service is used.</p>
+      </div>
     </form>
   </div>
 
   <div id="app-view" class="hidden">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true"><span class="lens"></span></div>
+        <span class="brand-mark" aria-hidden="true">▣</span>
         <div>
           <p class="eyebrow">Foxen Studio</p>
           <h1>CCTV Logger</h1>
@@ -34,18 +56,21 @@
       </div>
       <div class="top-actions">
         <span id="server-address" class="server-address"></span>
-        <button id="logout-button" class="btn ghost" type="button">Log out</button>
+        <button id="logout-button" class="btn ghost small" type="button">logout</button>
       </div>
     </header>
 
     <main class="layout">
       <aside class="sidebar">
-        <div class="side-title">
-          <h2>Cameras</h2>
-          <span id="camera-count" class="count">0</span>
+        <div class="term-bar" aria-hidden="true"><span class="term-dots">● ● ●</span><span>cameras</span></div>
+        <div class="side-body">
+          <div class="side-title">
+            <h2>Cameras</h2>
+            <span id="camera-count" class="count">0</span>
+          </div>
+          <ul id="camera-list" class="camera-list"></ul>
+          <p class="hint">Place a <strong>CCTV Camera</strong> block in Minecraft. It appears here automatically.</p>
         </div>
-        <ul id="camera-list" class="camera-list"></ul>
-        <p class="hint">Place a <strong>CCTV Camera</strong> block in Minecraft. It appears here automatically.</p>
       </aside>
 
       <section class="content">
@@ -54,87 +79,93 @@
           <h2>No cameras yet</h2>
           <p>Give yourself a camera and place it in the world:</p>
           <pre><code>/give @s cctv_logger:cctv_camera</code></pre>
-          <p class="muted">Right-click a placed camera in-game to see its private address again.</p>
+          <p class="muted">Right-click a placed camera in-game to see its address again.</p>
         </div>
 
         <div id="camera-view" class="hidden">
           <div class="panel viewer">
-            <div class="viewer-head">
-              <div>
-                <h2 id="camera-title">Camera</h2>
-                <p id="camera-meta" class="meta"></p>
+            <div class="term-bar" aria-hidden="true"><span class="term-dots">● ● ●</span><span>cctv://feed</span></div>
+            <div class="viewer-body">
+              <div class="viewer-head">
+                <div>
+                  <h2 id="camera-title">Camera</h2>
+                  <p id="camera-meta" class="meta"></p>
+                </div>
+                <span id="live-badge" class="badge">LIVE</span>
               </div>
-              <span id="live-badge" class="badge">LIVE</span>
-            </div>
-            <div class="screen">
-              <img id="stream" class="hidden" alt="Live camera feed">
-              <div id="screen-message" class="screen-message hidden" role="status"></div>
-            </div>
-            <div class="viewer-foot">
-              <code id="camera-url" class="address"></code>
-              <button id="copy-url" class="btn small ghost" type="button">Copy address</button>
+              <div class="screen">
+                <img id="stream" class="hidden" alt="Live camera feed">
+                <div id="screen-message" class="screen-message hidden" role="status"></div>
+              </div>
+              <div class="viewer-foot">
+                <a id="camera-url" class="address" target="_blank" rel="noopener noreferrer" title="Open this camera in a new tab"></a>
+                <button id="copy-url" class="btn small ghost" type="button">copy link</button>
+              </div>
             </div>
           </div>
 
           <form id="settings-form" class="panel settings" novalidate>
-            <div class="section-head">
-              <h3>Camera settings</h3>
-              <p class="muted">Changes apply live. Frame rate depends on resolution, view distance and CPU load.</p>
-            </div>
+            <div class="term-bar" aria-hidden="true"><span class="term-dots">● ● ●</span><span>camera.config</span></div>
+            <div class="settings-body">
+              <div class="section-head">
+                <h3>Camera settings</h3>
+                <p class="muted">Changes apply live. Frame rate depends on resolution, view distance and CPU load.</p>
+              </div>
 
-            <div class="field wide">
-              <label for="field-name">Name</label>
-              <input id="field-name" name="name" type="text" maxlength="48" required autocomplete="off">
-            </div>
+              <div class="field wide">
+                <label for="field-name">Name</label>
+                <input id="field-name" name="name" type="text" maxlength="48" required autocomplete="off">
+              </div>
 
-            <div class="grid">
-              <div class="field">
-                <label for="field-yaw">Direction (yaw)</label>
-                <input id="field-yaw" name="yaw" type="number" min="-180" max="180" step="1" required>
-                <span class="unit">-180 to 180 · 0 faces south</span>
+              <div class="grid">
+                <div class="field">
+                  <label for="field-yaw">Direction (yaw)</label>
+                  <input id="field-yaw" name="yaw" type="number" min="-180" max="180" step="1" required>
+                  <span class="unit">-180 to 180 · 0 faces south</span>
+                </div>
+                <div class="field">
+                  <label for="field-pitch">Tilt (pitch)</label>
+                  <input id="field-pitch" name="pitch" type="number" min="-80" max="80" step="1" required>
+                  <span class="unit">-80 to 80 · positive looks up</span>
+                </div>
+                <div class="field">
+                  <label for="field-fov">Field of view</label>
+                  <input id="field-fov" name="fov" type="number" min="30" max="110" step="1" required>
+                  <span class="unit">30 to 110 degrees</span>
+                </div>
+                <div class="field">
+                  <label for="field-view">View distance</label>
+                  <input id="field-view" name="viewDistance" type="number" min="8" max="64" step="1" required>
+                  <span class="unit">8 to 64 blocks</span>
+                </div>
+                <div class="field">
+                  <label for="field-width">Width</label>
+                  <input id="field-width" name="width" type="number" min="64" max="640" step="1" required>
+                  <span class="unit">64 to 640 pixels</span>
+                </div>
+                <div class="field">
+                  <label for="field-height">Height</label>
+                  <input id="field-height" name="height" type="number" min="36" max="360" step="1" required>
+                  <span class="unit">36 to 360 pixels</span>
+                </div>
+                <div class="field">
+                  <label for="field-fps">Update rate</label>
+                  <input id="field-fps" name="fps" type="number" min="1" max="10" step="1" required>
+                  <span class="unit">Target 1 to 10 frames per second</span>
+                </div>
+                <div class="field checkbox-field">
+                  <label class="check" for="field-enabled">
+                    <input id="field-enabled" name="enabled" type="checkbox">
+                    <span>Camera enabled</span>
+                  </label>
+                  <span class="unit">Disabled cameras stop rendering.</span>
+                </div>
               </div>
-              <div class="field">
-                <label for="field-pitch">Tilt (pitch)</label>
-                <input id="field-pitch" name="pitch" type="number" min="-80" max="80" step="1" required>
-                <span class="unit">-80 to 80 · positive looks up</span>
-              </div>
-              <div class="field">
-                <label for="field-fov">Field of view</label>
-                <input id="field-fov" name="fov" type="number" min="30" max="110" step="1" required>
-                <span class="unit">30 to 110 degrees</span>
-              </div>
-              <div class="field">
-                <label for="field-view">View distance</label>
-                <input id="field-view" name="viewDistance" type="number" min="8" max="64" step="1" required>
-                <span class="unit">8 to 64 blocks</span>
-              </div>
-              <div class="field">
-                <label for="field-width">Width</label>
-                <input id="field-width" name="width" type="number" min="64" max="640" step="1" required>
-                <span class="unit">64 to 640 pixels</span>
-              </div>
-              <div class="field">
-                <label for="field-height">Height</label>
-                <input id="field-height" name="height" type="number" min="36" max="360" step="1" required>
-                <span class="unit">36 to 360 pixels</span>
-              </div>
-              <div class="field">
-                <label for="field-fps">Update rate</label>
-                <input id="field-fps" name="fps" type="number" min="1" max="10" step="1" required>
-                <span class="unit">Target 1 to 10 frames per second</span>
-              </div>
-              <div class="field checkbox-field">
-                <label class="check" for="field-enabled">
-                  <input id="field-enabled" name="enabled" type="checkbox">
-                  <span>Camera enabled</span>
-                </label>
-                <span class="unit">Disabled cameras stop rendering.</span>
-              </div>
-            </div>
 
-            <div class="form-actions">
-              <button class="btn primary" type="submit" id="save-button">Save settings</button>
-              <span id="form-message" class="form-message" role="status"></span>
+              <div class="form-actions">
+                <button class="btn primary" type="submit" id="save-button">&gt; SAVE SETTINGS</button>
+                <span id="form-message" class="form-message" role="status"></span>
+              </div>
             </div>
           </form>
         </div>
